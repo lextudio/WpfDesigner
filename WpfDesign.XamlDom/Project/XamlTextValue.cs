@@ -83,7 +83,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		/// but it is not a value the design instance can take, so <see cref="XamlProperty"/> does not apply it.
 		/// </summary>
 		public bool IsExpression {
-			get { return attribute != null && XamlExpressionSyntax.IsExpression(attribute.Value); }
+			get { return attribute != null && (XamlExpressionSyntax.IsExpression(attribute.Value) || XamlExpressionSyntax.IsXBind(attribute.Value)); }
 		}
 
 		/// <summary>

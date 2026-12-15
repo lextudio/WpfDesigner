@@ -145,6 +145,12 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		public bool CSharpExpressions { get; set; }
 
 		/// <summary>
+		/// Whether <c>{x:Bind ...}</c> is accepted as an attribute value (LibreWPF's XAML source generator compiles it). Off by default: the BAML
+		/// and System.Xaml paths do not know the extension, so in a plain WPF project it is an error the designer must show.
+		/// </summary>
+		public bool XBind { get; set; }
+
+		/// <summary>
 		/// Lets <paramref name="xmlNamespace"/> also find the types of a CLR namespace of <paramref name="assembly"/>, for lookup only: the
 		/// reverse mapping (which namespace the designer writes for a type) is left as it was. Used for Simpler XAML, where the types of the
 		/// project's <c>global using</c> namespaces are found in the default namespace without an <c>xmlns</c> declaration.
@@ -344,6 +350,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 			_registeredAssemblies.AddRange(source.RegisteredAssemblies);
 			CSharpExpressions = source.CSharpExpressions;
+			XBind = source.XBind;
 
 			foreach (KeyValuePair<string, XamlNamespace> pair in source.namespaces) {
 				this.namespaces.Add(pair.Key, pair.Value.Clone());

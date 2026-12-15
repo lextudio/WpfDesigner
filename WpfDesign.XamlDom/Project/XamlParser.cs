@@ -678,6 +678,10 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				// A C# expression (the syntax of .NET MAUI): not a markup extension, and the designer cannot evaluate it. Keep
 				// the attribute text and let the design instance stay at its default (see XamlTextValue.IsExpression).
 				value = new XamlTextValue(obj.OwnerDocument, attribute);
+			} else if (real && obj.OwnerDocument.TypeFinder.XBind && XamlExpressionSyntax.IsXBind(valueText, out var xBindPrefix)
+			           && attribute.GetNamespaceOfPrefix(xBindPrefix) == XamlConstants.XamlNamespace) {
+				// {x:Bind ...}: compiled by LibreWPF's XAML source generator. Not a markup extension of System.Xaml: keep the text.
+				value = new XamlTextValue(obj.OwnerDocument, attribute);
 			} else if (valueText.StartsWith("{", StringComparison.Ordinal) && !valueText.StartsWith("{}", StringComparison.Ordinal)) {
 				var xamlObject = MarkupExtensionParser.Parse(valueText, obj, real ? attribute : null);
 				value = xamlObject;

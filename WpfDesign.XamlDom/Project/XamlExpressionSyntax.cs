@@ -52,6 +52,33 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 		static readonly Regex LeadingName = new Regex(@"^(?<prefix>[A-Za-z_]\w*:)?(?<name>[A-Za-z_][\w.]*)", RegexOptions.Compiled);
 
+		static readonly Regex XBindStart = new Regex(@"^\{\s*(?<prefix>[A-Za-z_]\w*):Bind(?=[\s}])", RegexOptions.Compiled);
+
+		/// <summary>
+		/// True when <paramref name="value"/> is an <c>{x:Bind ...}</c> (the prefix is returned; the caller checks that it maps to the XAML
+		/// namespace). LibreWPF's XAML source generator compiles it; the designer keeps its text and cannot evaluate it, so the design
+		/// instance stays at its default, as for a C# expression. It is not an <see cref="IsExpression"/>: the two rules mirror different
+		/// parts of the generator.
+		/// </summary>
+		public static bool IsXBind(string value, out string prefix)
+		{
+			prefix = null;
+			if (value == null)
+				return false;
+			var match = XBindStart.Match(value.TrimStart());
+			if (!match.Success)
+				return false;
+			prefix = match.Groups["prefix"].Value;
+			return true;
+		}
+
+		/// <summary>True when <paramref name="value"/> is an <c>{x:Bind ...}</c> whatever its prefix (see <see cref="IsXBind(string, out string)"/>).</summary>
+		public static bool IsXBind(string value)
+		{
+			string prefix;
+			return IsXBind(value, out prefix);
+		}
+
 		/// <summary>True when <paramref name="value"/> is a C# expression rather than a markup extension, the <c>{}</c> escape or plain text.</summary>
 		public static bool IsExpression(string value)
 		{
