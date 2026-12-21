@@ -1,22 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <Project>
-  <Target Name="RemoveLibreWpfDesktopRuntimeFramework"
-          AfterTargets="ProcessFrameworkReferences"
-          BeforeTargets="FixupRuntimeFrameworkVersions"
-          Condition="'$(TargetFramework)' != 'net481'">
-    <ItemGroup>
-      <RuntimeFramework Remove="@(RuntimeFramework)"
-                        Condition="'%(RuntimeFramework.Identity)' == 'Microsoft.WindowsDesktop.App'" />
-    </ItemGroup>
-  </Target>
-
-  <Target Name="RemoveLibreWpfTransitiveDesktopFramework"
-          AfterTargets="ResolvePackageAssets"
-          BeforeTargets="AddTransitiveFrameworkReferences"
-          Condition="'$(TargetFramework)' != 'net481'">
-    <ItemGroup>
-      <TransitiveFrameworkReference Remove="@(TransitiveFrameworkReference)"
-                                    Condition="'%(TransitiveFrameworkReference.Identity)' == 'Microsoft.WindowsDesktop.App'" />
-    </ItemGroup>
-  </Target>
+  <!-- Intentionally empty: MSBuild imports only the nearest Directory.Build.targets, so this file keeps the one of a
+       repository that has this one as a submodule out of these projects. -->
 </Project>

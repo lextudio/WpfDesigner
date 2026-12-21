@@ -1,4 +1,4 @@
-﻿<Project Sdk="LibreWPF.Sdk">
+﻿<Project Sdk="OpenAvalon.Sdk">
   <PropertyGroup>
 	<OutputType>Library</OutputType>
 	<UseWPF Condition="'$(TargetFramework)' == 'net481'">true</UseWPF>
