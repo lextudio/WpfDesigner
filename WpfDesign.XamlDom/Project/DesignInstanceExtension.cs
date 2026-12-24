@@ -12,6 +12,13 @@ namespace ICSharpCode.WpfDesign.XamlDom
 	public class DesignInstanceExtension : MarkupExtension
 	{
 		/// <summary>
+		/// Initializes a new instance of the <see cref="DesignInstanceExtension"/> class, for <c>{d:DesignInstance Type=...}</c>.
+		/// </summary>
+		public DesignInstanceExtension()
+		{
+		}
+
+		/// <summary>
 		/// Initializes a new instance of the <see cref="DesignInstanceExtension"/> class.
 		/// </summary>
 		/// <param name="type">The type to create.</param>
