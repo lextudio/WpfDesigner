@@ -25,6 +25,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Markup;
 using System.Xml;
 using System.Windows.Media;
@@ -753,9 +754,17 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		{
 			currentParsedNode = attribute;
 			try {
-				var propertyInfo = FindDesignTimeProperty(settings.TypeFinder, obj.Instance, obj.ElementType, attribute.LocalName);
-				if (propertyInfo != null && propertyInfo.Name != obj.RuntimeNameProperty)
-					obj.AddDesignTimeValue(XamlProperty.CreateDesignTimeValue(obj, propertyInfo, ParseAttributeValue(obj, attribute, true)));
+				// <CollectionViewSource d:DesignSource="..."/> is the documented spelling of a design-time Source.
+				var name = attribute.LocalName == "DesignSource" && obj.Instance is CollectionViewSource ? "Source" : attribute.LocalName;
+				var propertyInfo = FindDesignTimeProperty(settings.TypeFinder, obj.Instance, obj.ElementType, name);
+				if (propertyInfo == null || propertyInfo.Name == obj.RuntimeNameProperty)
+					return;
+				var value = ParseAttributeValue(obj, attribute, true);
+				// The project's own constructor runs here: say what it throws instead of showing nothing.
+				var designInstance = (value as XamlObject)?.Instance as DesignInstanceExtension;
+				if (designInstance != null)
+					designInstance.CreateInstance();
+				obj.AddDesignTimeValue(XamlProperty.CreateDesignTimeValue(obj, propertyInfo, value));
 			} catch (Exception x) {
 				ReportException(x, attribute);
 			}
