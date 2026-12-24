@@ -80,6 +80,27 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			properties.Add(property);
 		}
 		
+		List<XamlProperty> designTimeValues;
+
+		/// <summary>
+		/// Adds a value that only the designer shows (<c>d:Text="Sample"</c>) and applies it to the instance. It is not one of the
+		/// <see cref="Properties"/>: those hold what the element has at run time.
+		/// </summary>
+		internal void AddDesignTimeValue(XamlProperty property)
+		{
+			if (designTimeValues == null)
+				designTimeValues = new List<XamlProperty>();
+			designTimeValues.Add(property);
+			property.CoverRunTimeValue();
+		}
+
+		/// <summary>The design-time value that covers the property on the instance, or null.</summary>
+		internal XamlProperty FindDesignTimeValue(XamlPropertyInfo propertyInfo)
+		{
+			return designTimeValues == null ? null
+				: designTimeValues.FirstOrDefault(x => x.propertyInfo.FullyQualifiedName == propertyInfo.FullyQualifiedName);
+		}
+
 		#region XamlPropertyValue implementation
 		internal override object GetValueFor(XamlPropertyInfo targetProperty)
 		{

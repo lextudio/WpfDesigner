@@ -76,6 +76,42 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			}
 		}
 		
+		/// <summary>
+		/// Creates a value that only the designer shows, such as <c>d:Text="Sample"</c>.
+		/// </summary>
+		internal static XamlProperty CreateDesignTimeValue(XamlObject parentObject, XamlPropertyInfo propertyInfo, XamlPropertyValue value)
+		{
+			var property = new XamlProperty(parentObject, propertyInfo);
+			property.propertyValue = value;
+			value.ParentProperty = property;
+			return property;
+		}
+
+		// Only for a design-time value: what the instance would have without it.
+		object coveredValue;
+
+		/// <summary>
+		/// Only for a design-time value: puts it on the instance, over the run-time value that is there now.
+		/// </summary>
+		internal void CoverRunTimeValue()
+		{
+			coveredValue = propertyInfo.GetValue(parentObject.Instance);
+			UpdateValueOnInstance();
+		}
+
+		XamlProperty DesignTimeValue {
+			get {
+				var value = parentObject.FindDesignTimeValue(propertyInfo);
+				return value == this ? null : value;
+			}
+		}
+
+		void ResetInstance()
+		{
+			propertyInfo.ResetValue(parentObject.Instance);
+			DesignTimeValue?.CoverRunTimeValue();
+		}
+
 		void OnCollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
 		{
 			// If implicit collection that is now empty we remove markup for the property if still there.
@@ -218,7 +254,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			//reset expression
 			var xamlObject = propertyValue as XamlObject;
 			if (xamlObject != null && xamlObject.IsMarkupExtension)
-				propertyInfo.ResetValue(parentObject.Instance);
+				ResetInstance();
 			
 			ResetInternal();
 
@@ -248,7 +284,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			if (PropertyValue is XamlTextValue { IsExpression: true }) {
 				// A literal or an earlier value that was applied must not stay on the instance once the file says an expression.
 				try {
-					propertyInfo.ResetValue(parentObject.Instance);
+					ResetInstance();
 				} catch (Exception ex) {
 					Debug.WriteLine("UpdateValueOnInstance() could not reset for an expression - Exception:" + ex.Message);
 				}
@@ -326,7 +362,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		{
 			if (IsSet) {
 				
-				propertyInfo.ResetValue(parentObject.Instance);
+				ResetInstance();
 				ResetInternal();
 
 				ParentObject.OnPropertyChanged(this);
@@ -596,6 +632,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		
 		/// <summary>
 		/// Gets/Sets the value of the property on the instance without updating the XAML document.
+		/// Where a design-time value (<c>d:Text</c>) covers it, this is still the run-time value.
 		/// </summary>
 		public object ValueOnInstance {
 			get {
@@ -605,6 +642,9 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					else
 						return null;
 				} else {
+					var designTimeValue = DesignTimeValue;
+					if (designTimeValue != null)
+						return designTimeValue.coveredValue;
 					var value =  propertyInfo.GetValue(parentObject.Instance);
 					return value;
 				}
@@ -617,6 +657,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				}
 				
 				propertyInfo.SetValue(parentObject.Instance, setValue);
+				DesignTimeValue?.CoverRunTimeValue();
 				if (ValueOnInstanceChanged != null)
 					ValueOnInstanceChanged(this, EventArgs.Empty);
 			}
@@ -641,8 +682,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					}
 					catch(Exception)
 					{ }
-					var value =  propertyInfo.GetValue(parentObject.Instance);
-					return value;
+					return ValueOnInstance;
 				}
 			}
 			set { ValueOnInstance = value; }

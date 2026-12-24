@@ -61,6 +61,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			}
 			
 			xmlElement = (XmlElement)xmlElement.CloneNode(true);
+			ApplyDesignTimeValues(xmlElement, parentObject.OwnerDocument.TypeFinder);
 				
 			foreach (var dictentry in ns.ToList())
 			{
@@ -140,6 +141,59 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		}
 
 		
+		/// <summary>
+		/// System.Xaml builds the template and does not know design-time values, so its copy of the XML gets them as ordinary ones:
+		/// <c>d:Text="Sample"</c> replaces <c>Text</c>. What has no meaning there (<c>d:DataContext</c>, <c>{d:...}</c>) is left out.
+		/// </summary>
+		static void ApplyDesignTimeValues(XmlElement element, XamlTypeFinder typeFinder)
+		{
+			var elementType = typeFinder.GetType(element.NamespaceURI, element.LocalName);
+			foreach (var attribute in element.Attributes.Cast<XmlAttribute>().Where(x => x.NamespaceURI == XamlConstants.DesignTimeNamespace).ToList()) {
+				var isValue = XamlParser.IsDesignTimeValue(attribute);
+				element.RemoveAttributeNode(attribute);
+				if (elementType == null || !isValue || IsDesignTimeExtension(element, attribute.Value)
+				    || XamlParser.FindDesignTimeProperty(typeFinder, null, elementType, attribute.LocalName) == null)
+					continue;
+				RemovePropertyElement(element, attribute.LocalName);
+				element.SetAttribute(attribute.LocalName, attribute.Value);
+			}
+			foreach (var child in element.ChildNodes.OfType<XmlElement>().ToList()) {
+				var copy = child;
+				if (child.NamespaceURI == XamlConstants.DesignTimeNamespace) {
+					if (XamlParser.IsDesignTimePropertyElement(child)) {
+						if (elementType == null || XamlParser.FindDesignTimeProperty(typeFinder, null, elementType, child.LocalName) == null) {
+							element.RemoveChild(child);
+							continue;
+						}
+						var propertyName = child.LocalName.Substring(child.LocalName.IndexOf('.') + 1);
+						element.RemoveAttribute(propertyName);
+						RemovePropertyElement(element, propertyName);
+					}
+					copy = element.OwnerDocument.CreateElement(child.LocalName, XamlConstants.PresentationNamespace);
+					foreach (var attribute in child.Attributes.Cast<XmlAttribute>().ToList())
+						copy.SetAttributeNode(child.RemoveAttributeNode(attribute));
+					while (child.FirstChild != null)
+						copy.AppendChild(child.FirstChild);
+					element.ReplaceChild(copy, child);
+				}
+				ApplyDesignTimeValues(copy, typeFinder);
+			}
+		}
+
+		static bool IsDesignTimeExtension(XmlElement element, string value)
+		{
+			var colon = value.IndexOf(':');
+			return colon > 0 && value.StartsWith("{", StringComparison.Ordinal)
+				&& element.GetNamespaceOfPrefix(value.Substring(1, colon - 1).Trim()) == XamlConstants.DesignTimeNamespace;
+		}
+
+		static void RemovePropertyElement(XmlElement element, string propertyName)
+		{
+			foreach (var child in element.ChildNodes.OfType<XmlElement>()
+			         .Where(x => x.NamespaceURI != XamlConstants.DesignTimeNamespace && x.LocalName == element.LocalName + "." + propertyName).ToList())
+				element.RemoveChild(child);
+		}
+
 		private static Stream GenerateStreamFromString(string s)
 		{
 			MemoryStream stream = new MemoryStream();

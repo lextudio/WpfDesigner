@@ -273,6 +273,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				iSupportInitializeInstance.BeginInit();
 			}
 			
+			var designTimeAttributes = new List<XmlAttribute>();
 			foreach (XmlAttribute attribute in element.Attributes.Cast<XmlAttribute>().ToList()) {
 				if (attribute.Value.StartsWith("clr-namespace", StringComparison.OrdinalIgnoreCase)) {
 					// the format is "clr-namespace:<Namespace here>;assembly=<Assembly name here>"
@@ -305,12 +306,23 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					}
 					continue;
 				}
+				if (IsDesignTimeValue(attribute)) {
+					designTimeAttributes.Add(attribute);
+					continue;
+				}
 				
 				ParseObjectAttribute(obj, attribute);
 			}
 			
 			ParseObjectContent(obj, element, defaultProperty, initializeFromTextValueInsteadOfConstructor);
 			
+			// Last, because they cover what the element has at run time.
+			foreach (var attribute in designTimeAttributes)
+				ParseDesignTimeAttribute(obj, attribute);
+			foreach (var childElement in element.ChildNodes.OfType<XmlElement>().Where(IsDesignTimePropertyElement).ToList())
+				ParseDesignTimePropertyElement(obj, childElement);
+			currentParsedNode = element;
+
 			if (iSupportInitializeInstance != null) {
 				iSupportInitializeInstance.EndInit();
 			}
@@ -386,6 +398,9 @@ namespace ICSharpCode.WpfDesign.XamlDom
 						    && !XamlTypeFinder.XamlLanguagePrimitives.ContainsKey(childElement.LocalName))
 							continue;
 						
+						if (IsDesignTimePropertyElement(childElement))
+							continue;
+
 						if (ObjectChildElementIsPropertyElement(childElement)) {
 							ParseObjectChildElementAsPropertyElement(obj, childElement, defaultProperty);
 							continue;
@@ -671,6 +686,12 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		internal static void ParseObjectAttribute(XamlObject obj, XmlAttribute attribute, bool real)
 		{
 			XamlPropertyInfo propertyInfo = GetPropertyInfo(obj.Instance, obj.ElementType, attribute, obj.OwnerDocument.TypeFinder);
+			var property = new XamlProperty(obj, propertyInfo, ParseAttributeValue(obj, attribute, real));
+			obj.AddProperty(property);
+		}
+
+		static XamlPropertyValue ParseAttributeValue(XamlObject obj, XmlAttribute attribute, bool real)
+		{
 			XamlPropertyValue value = null;
 
 			var valueText = attribute.Value;
@@ -692,8 +713,67 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					value = XamlTextValue.FromAttributeText(obj.OwnerDocument, valueText);
 			}
 
-			var property = new XamlProperty(obj, propertyInfo, value);
-			obj.AddProperty(property);
+			return value;
+		}
+
+		/// <summary>
+		/// Whether the attribute gives an ordinary property a value for the designer only (<c>d:Text="Sample"</c>). The properties of the
+		/// design-time namespace itself (<c>d:DesignWidth</c>, <c>d:IsLocked</c>, ...) are not meant.
+		/// </summary>
+		internal static bool IsDesignTimeValue(XmlAttribute attribute)
+		{
+			return attribute.NamespaceURI == XamlConstants.DesignTimeNamespace && GetXamlSpecialProperty(attribute) == null;
+		}
+
+		/// <summary>Whether the element is <c>&lt;d:ListView.ItemsSource&gt;</c>, the element form of a design-time value.</summary>
+		internal static bool IsDesignTimePropertyElement(XmlElement element)
+		{
+			return element.NamespaceURI == XamlConstants.DesignTimeNamespace && ObjectChildElementIsPropertyElement(element);
+		}
+
+		/// <summary>
+		/// The property that a design-time value is for, or null. The namespace is ignorable, so a name that the designer does not know
+		/// is no error.
+		/// </summary>
+		internal static XamlPropertyInfo FindDesignTimeProperty(XamlTypeFinder typeFinder, object elementInstance, Type elementType, string localName)
+		{
+			XamlPropertyInfo propertyInfo;
+			try {
+				propertyInfo = localName.Contains(".")
+					? GetPropertyInfo(typeFinder, elementInstance, elementType, XamlConstants.DesignTimeNamespace, localName)
+					: FindProperty(elementInstance, elementType, localName);
+			} catch (XamlLoadException) {
+				return null;
+			}
+			// A collection is not replaced but filled: its design-time items would be mixed up with the real ones.
+			return propertyInfo.IsEvent || propertyInfo.IsCollection ? null : propertyInfo;
+		}
+
+		void ParseDesignTimeAttribute(XamlObject obj, XmlAttribute attribute)
+		{
+			currentParsedNode = attribute;
+			try {
+				var propertyInfo = FindDesignTimeProperty(settings.TypeFinder, obj.Instance, obj.ElementType, attribute.LocalName);
+				if (propertyInfo != null && propertyInfo.Name != obj.RuntimeNameProperty)
+					obj.AddDesignTimeValue(XamlProperty.CreateDesignTimeValue(obj, propertyInfo, ParseAttributeValue(obj, attribute, true)));
+			} catch (Exception x) {
+				ReportException(x, attribute);
+			}
+		}
+
+		void ParseDesignTimePropertyElement(XamlObject obj, XmlElement element)
+		{
+			currentParsedNode = element;
+			try {
+				var propertyInfo = FindDesignTimeProperty(settings.TypeFinder, obj.Instance, obj.ElementType, element.LocalName);
+				if (propertyInfo == null || propertyInfo.Name == obj.RuntimeNameProperty)
+					return;
+				var value = element.ChildNodes.Cast<XmlNode>().Select(ParseValue).FirstOrDefault(x => x != null);
+				if (value != null)
+					obj.AddDesignTimeValue(XamlProperty.CreateDesignTimeValue(obj, propertyInfo, value));
+			} catch (Exception x) {
+				ReportException(x, element);
+			}
 		}
 		
 		static bool ObjectChildElementIsPropertyElement(XmlElement element)

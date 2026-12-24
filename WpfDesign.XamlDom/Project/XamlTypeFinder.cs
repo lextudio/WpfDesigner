@@ -134,6 +134,9 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				if (type != null)
 					return type;
 			}
+			// <d:Button>: a control that exists only in the designer.
+			if (xmlNamespace == XamlConstants.DesignTimeNamespace)
+				return GetType(XamlConstants.PresentationNamespace, localName);
 			return null;
 		}
 		
