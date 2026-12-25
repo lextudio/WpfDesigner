@@ -687,6 +687,12 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			Debug.Assert(target != null);
 			//TODO: XamlObject.Clone()
 			var b = CopyBinding(target);
+			// A setter, and a property that is of the type of a binding (DataTrigger.Binding, Condition.Binding, GridViewColumn.DisplayMemberBinding),
+			// takes the binding itself. Asked for a value there, the binding throws, because the target is no dependency property.
+			var property = XamlObject.ParentProperty;
+			if (property != null && !property.IsCollection && property.DependencyProperty == null
+			    && (typeof(BindingBase).IsAssignableFrom(property.ReturnType) || XamlObject.ParentObject.ElementType == typeof(Setter)))
+				return b;
 			return b.ProvideValue(XamlObject.ServiceProvider);
 		}
 		
