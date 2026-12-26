@@ -76,8 +76,19 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		
 		public override TypeConverter TypeConverter {
 			get {
-				return TypeDescriptor.GetConverter(this.ReturnType);
+				return typeConverter ?? (typeConverter = ConverterOfGetter() ?? TypeDescriptor.GetConverter(this.ReturnType));
 			}
+		}
+
+		TypeConverter typeConverter;
+
+		// Canvas.Left takes "Auto" and "1cm", which only an attribute on Canvas.GetLeft says.
+		TypeConverter ConverterOfGetter()
+		{
+			var getter = property.OwnerType.GetMethod("Get" + property.Name, BindingFlags.Public | BindingFlags.Static);
+			var attribute = getter == null ? null : (TypeConverterAttribute)Attribute.GetCustomAttribute(getter, typeof(TypeConverterAttribute));
+			var type = attribute == null ? null : Type.GetType(attribute.ConverterTypeName);
+			return type == null || type.GetConstructor(Type.EmptyTypes) == null ? null : (TypeConverter)Activator.CreateInstance(type);
 		}
 		
 		public override string FullyQualifiedName {
