@@ -514,7 +514,11 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 			if (propertyInfo == null && elementInstance != null)
 				propertyInfo = TypeDescriptor.GetProperties(elementInstance).OfType<DependencyPropertyDescriptor>().FirstOrDefault(x => x.IsAttached && x.Name == propertyName);
-			
+			// A Window is loaded as a WindowClone, which is no Window: a plain property of the one cannot be read from the other.
+			if (propertyInfo != null && elementInstance != null && !propertyInfo.ComponentType.IsInstanceOfType(elementInstance)
+			    && DependencyPropertyDescriptor.FromProperty(propertyInfo) == null)
+				propertyInfo = TypeDescriptor.GetProperties(elementInstance)[propertyName] ?? propertyInfo;
+
 			if (propertyInfo != null) {
 				return new XamlNormalPropertyInfo(propertyInfo);
 			} else {
