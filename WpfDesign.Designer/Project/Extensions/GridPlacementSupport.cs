@@ -138,7 +138,7 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 		static void SetColumn(DesignItem item, int column, int columnSpan)
 		{
 			Debug.Assert(item != null && column >= 0 && columnSpan > 0);
-			item.Properties.GetAttachedProperty(Grid.ColumnProperty).SetValue(column);
+			ModelTools.SetWhereNeeded(item.Properties.GetAttachedProperty(Grid.ColumnProperty), column, 0);
 			if (columnSpan == 1) {
 				item.Properties.GetAttachedProperty(Grid.ColumnSpanProperty).Reset();
 			} else {
@@ -149,7 +149,7 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 		static void SetRow(DesignItem item, int row, int rowSpan)
 		{
 			Debug.Assert(item != null && row >= 0 && rowSpan > 0);
-			item.Properties.GetAttachedProperty(Grid.RowProperty).SetValue(row);
+			ModelTools.SetWhereNeeded(item.Properties.GetAttachedProperty(Grid.RowProperty), row, 0);
 			if (rowSpan == 1) {
 				item.Properties.GetAttachedProperty(Grid.RowSpanProperty).Reset();
 			} else {
@@ -248,8 +248,8 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 				ha = SuggestHorizontalAlignment(info.Bounds, availableSpaceRect);
 				va = SuggestVerticalAlignment(info.Bounds, availableSpaceRect);
 			}
-			info.Item.Properties[FrameworkElement.HorizontalAlignmentProperty].SetValue(ha);
-			info.Item.Properties[FrameworkElement.VerticalAlignmentProperty].SetValue(va);
+			ModelTools.SetWhereNeeded(info.Item.Properties[FrameworkElement.HorizontalAlignmentProperty], ha, HorizontalAlignment.Stretch);
+			ModelTools.SetWhereNeeded(info.Item.Properties[FrameworkElement.VerticalAlignmentProperty], va, VerticalAlignment.Stretch);
 			
 			Thickness margin = new Thickness(0, 0, 0, 0);
 			if (ha == HorizontalAlignment.Left || ha == HorizontalAlignment.Stretch)
@@ -260,7 +260,7 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 				margin.Right = GetColumnOffset(rightColumnIndex + 1) - info.Bounds.Right;
 			if (va == VerticalAlignment.Bottom || va == VerticalAlignment.Stretch)
 				margin.Bottom = GetRowOffset(bottomRowIndex + 1) - info.Bounds.Bottom;
-			info.Item.Properties[FrameworkElement.MarginProperty].SetValue(margin);
+			ModelTools.SetWhereNeeded(info.Item.Properties[FrameworkElement.MarginProperty], margin, new Thickness());
 			
 			if (ha == HorizontalAlignment.Stretch)
 				info.Item.Properties[FrameworkElement.WidthProperty].Reset();

@@ -224,6 +224,18 @@ namespace ICSharpCode.WpfDesign.Designer
 		}
 		
 		
+		/// <summary>Writes nothing when the element has the value already, and takes the attribute out when the value without it is the wanted one.</summary>
+		internal static void SetWhereNeeded<T>(DesignItemProperty property, T value, T valueWhenNotSet)
+		{
+			if (Equals(property.GetConvertedValueOnInstance<T>(), value))
+				return;
+			if (property.IsSet && Equals(value, valueWhenNotSet))
+				property.Reset();
+			// A style may give another value.
+			if (!Equals(property.GetConvertedValueOnInstance<T>(), value))
+				property.SetValue(value);
+		}
+
 		private class ItemPos
 		{
 			public HorizontalAlignment HorizontalAlignment{ get; set; }
@@ -239,6 +251,10 @@ namespace ICSharpCode.WpfDesign.Designer
 			public double Ymax { get; set; }
 			
 			public DesignItem DesignItem { get; set; }
+
+			public bool FillsWidth { get; set; }
+
+			public bool FillsHeight { get; set; }
 		}
 
 		private static ItemPos GetItemPos(PlacementOperation operation, DesignItem designItem)
@@ -250,6 +266,10 @@ namespace ICSharpCode.WpfDesign.Designer
 			itemPos.Xmax = pos.X + pos.Width;
 			itemPos.Ymin = pos.Y;
 			itemPos.Ymax = pos.Y + pos.Height;
+			if (designItem.View is FrameworkElement element) {
+				itemPos.FillsWidth = element.HorizontalAlignment == HorizontalAlignment.Stretch && double.IsNaN(element.Width);
+				itemPos.FillsHeight = element.VerticalAlignment == VerticalAlignment.Stretch && double.IsNaN(element.Height);
+			}
 
 			return itemPos;
 		}
@@ -327,7 +347,11 @@ namespace ICSharpCode.WpfDesign.Designer
 
 				} else if (newPanel.Component is Grid) {
 					Thickness thickness = new Thickness(0);
-					if (item.HorizontalAlignment == HorizontalAlignment.Right) {
+					if (item.FillsWidth) {
+						// It has its size from its container only.
+						thickness.Left = item.Xmin - xmin;
+						thickness.Right = xmax - item.Xmax;
+					} else if (item.HorizontalAlignment == HorizontalAlignment.Right) {
 						item.DesignItem.Properties.GetProperty(FrameworkElement.HorizontalAlignmentProperty).SetValue(HorizontalAlignment.Right);
 						thickness.Right = xmax - item.Xmax;
 					} else {
@@ -335,7 +359,10 @@ namespace ICSharpCode.WpfDesign.Designer
 						thickness.Left = item.Xmin - xmin;
 					}
 					
-					if (item.VerticalAlignment == VerticalAlignment.Bottom) {
+					if (item.FillsHeight) {
+						thickness.Top = item.Ymin - ymin;
+						thickness.Bottom = ymax - item.Ymax;
+					} else if (item.VerticalAlignment == VerticalAlignment.Bottom) {
 						item.DesignItem.Properties.GetProperty(FrameworkElement.VerticalAlignmentProperty).SetValue(VerticalAlignment.Bottom);
 						thickness.Bottom = ymax - item.Ymax;
 					} else {
@@ -343,7 +370,7 @@ namespace ICSharpCode.WpfDesign.Designer
 						thickness.Top = item.Ymin - ymin;
 					}
 					
-					item.DesignItem.Properties.GetProperty(FrameworkElement.MarginProperty).SetValue(thickness);
+					SetWhereNeeded(item.DesignItem.Properties.GetProperty(FrameworkElement.MarginProperty), thickness, new Thickness());
 
 					newPanel.ContentProperty.CollectionElements.Add(item.DesignItem);
 
@@ -488,7 +515,7 @@ namespace ICSharpCode.WpfDesign.Designer
 						thickness.Top = item.Ymin + containerPos.Ymin;
 					}
 
-					item.DesignItem.Properties.GetProperty(FrameworkElement.MarginProperty).SetValue(thickness);
+					SetWhereNeeded(item.DesignItem.Properties.GetProperty(FrameworkElement.MarginProperty), thickness, new Thickness());
 
 					newPanel.ContentProperty.CollectionElements.Add(item.DesignItem);
 
