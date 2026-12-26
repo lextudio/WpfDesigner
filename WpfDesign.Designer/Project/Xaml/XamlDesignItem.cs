@@ -28,6 +28,7 @@ using System.Windows.Data;
 using ICSharpCode.WpfDesign.XamlDom;
 using ICSharpCode.WpfDesign.Designer.Services;
 using System.Windows.Markup;
+using System.Windows.Media.Animation;
 
 namespace ICSharpCode.WpfDesign.Designer.Xaml
 {
@@ -90,7 +91,7 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 		}
 
 		/// <summary>
-		/// Fixes {x:Reference and {Binding ElementName to this Element in XamlDocument
+		/// Fixes {x:Reference, {Binding ElementName and the names in storyboards and triggers to this Element in XamlDocument
 		/// </summary>
 		/// <param name="oldName"></param>
 		/// <param name="newName"></param>
@@ -115,6 +116,43 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 					var propertyValue = designItem.OwnerDocument.CreatePropertyValue(newName, property);
 					this.ComponentService.RegisterXamlComponentRecursive(propertyValue as XamlObject);
 					property.PropertyValue = propertyValue;
+				}
+
+				foreach (var property in GetNamesInAnimationsAndTriggers(this.XamlObject, oldName).ToList())
+					property.PropertyValue = property.ParentObject.OwnerDocument.CreatePropertyValue(newName, property);
+			}
+		}
+
+		/// <summary>
+		/// The properties of storyboards and triggers that name an element, where they have this name, in the namescope of the item.
+		/// </summary>
+		static IEnumerable<XamlProperty> GetNamesInAnimationsAndTriggers(XamlObject item, string name)
+		{
+			var root = item;
+			while (root.ParentObject != null && !HasOwnNames(root))
+				root = root.ParentObject;
+			return Find(root);
+
+			// Not NameScopeHelper: for it a resource dictionary has names of its own, but a storyboard in one names elements outside.
+			static bool HasOwnNames(XamlObject obj) => obj.Instance is Style || obj.Instance is FrameworkTemplate;
+
+			static bool NamesAnElement(XamlProperty property) => property.PropertyName switch {
+				"TargetName" => property.IsAttached ? property.PropertyTargetType == typeof(Storyboard) : property.ParentObject.Instance is Setter,
+				"SourceName" => !property.IsAttached && (property.ParentObject.Instance is EventTrigger || property.ParentObject.Instance is Trigger || property.ParentObject.Instance is Condition),
+				_ => false
+			};
+
+			IEnumerable<XamlProperty> Find(XamlObject obj)
+			{
+				foreach (var property in obj.Properties) {
+					if (property.PropertyValue is XamlTextValue text && text.Text == name && NamesAnElement(property))
+						yield return property;
+					foreach (var child in property.CollectionElements.Concat(new[] { property.PropertyValue }).OfType<XamlObject>()) {
+						if (HasOwnNames(child))
+							continue;
+						foreach (var found in Find(child))
+							yield return found;
+					}
 				}
 			}
 		}

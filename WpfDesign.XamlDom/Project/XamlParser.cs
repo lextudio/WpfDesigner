@@ -325,7 +325,12 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			currentParsedNode = element;
 
 			if (iSupportInitializeInstance != null) {
-				iSupportInitializeInstance.EndInit();
+				try {
+					iSupportInitializeInstance.EndInit();
+				} catch (Exception x) {
+					// Such as a trigger whose SourceName no element has: a message, and the document opens.
+					ReportException(x, element);
+				}
 			}
 			
 			currentXmlSpace = oldXmlSpace;
