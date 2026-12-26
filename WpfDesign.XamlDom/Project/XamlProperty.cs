@@ -108,6 +108,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 		void ResetInstance()
 		{
+			sourceOfFrame = null;
 			propertyInfo.ResetValue(parentObject.Instance);
 			DesignTimeValue?.CoverRunTimeValue();
 		}
@@ -630,8 +631,11 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			}
 		}
 		
+		Uri sourceOfFrame;
+
 		/// <summary>
 		/// Gets/Sets the value of the property on the instance without updating the XAML document.
+		/// The Source of a Frame is kept here and not given to the instance.
 		/// Where a design-time value (<c>d:Text</c>) covers it, this is still the run-time value.
 		/// </summary>
 		public object ValueOnInstance {
@@ -645,13 +649,21 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					var designTimeValue = DesignTimeValue;
 					if (designTimeValue != null)
 						return designTimeValue.coveredValue;
+					if (sourceOfFrame != null)
+						return sourceOfFrame;
 					var value =  propertyInfo.GetValue(parentObject.Instance);
 					return value;
 				}
 			}
 			set {
 				var setValue = value;
-				if (propertyInfo.ReturnType == typeof(Uri))
+				// The frame would load the page and run its code, so only the document has the Source.
+				if (propertyInfo.DependencyProperty == System.Windows.Controls.Frame.SourceProperty) {
+					sourceOfFrame = value as Uri;
+					if (sourceOfFrame != null)
+						setValue = null;
+				}
+				else if (propertyInfo.ReturnType == typeof(Uri))
 				{
 					setValue = this.ParentObject.OwnerDocument.TypeFinder.ConvertUriToLocalUri((Uri)value);
 				}

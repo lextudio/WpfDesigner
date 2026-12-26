@@ -67,22 +67,25 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 				Point p = child.View.TranslatePoint(new Point(0, 0), this.ExtendedItem.View);
 				_rects.Add(new Rect(p, child.View.RenderSize));
 			}
-			if (_adornerPanel != null && this.ExtendedItem.Services.DesignPanel.Adorners.Contains(_adornerPanel))
-				this.ExtendedItem.Services.DesignPanel.Adorners.Remove(_adornerPanel);
+			// A host without a design panel has no adorners: the item is placed all the same.
+			var designPanel = this.ExtendedItem.Services.GetService<IDesignPanel>();
+			if (_adornerPanel != null && designPanel != null && designPanel.Adorners.Contains(_adornerPanel))
+				designPanel.Adorners.Remove(_adornerPanel);
 			
 			/* Place the Rectangle */
 			_adornerPanel = new AdornerPanel();
 			_rectangle = new Rectangle();
 			_adornerPanel.SetAdornedElement(this.ExtendedItem.View, this.ExtendedItem);
 			_adornerPanel.Children.Add(_rectangle);
-			this.ExtendedItem.Services.DesignPanel.Adorners.Add(_adornerPanel);
+			designPanel?.Adorners.Add(_adornerPanel);
 		}
 
 		public override void EndPlacement(PlacementOperation operation)
 		{
 			base.EndPlacement(operation);
-			if (_adornerPanel != null && this.ExtendedItem.Services.DesignPanel.Adorners.Contains(_adornerPanel))
-				this.ExtendedItem.Services.DesignPanel.Adorners.Remove(_adornerPanel);
+			var designPanel = this.ExtendedItem.Services.GetService<IDesignPanel>();
+			if (_adornerPanel != null && designPanel != null && designPanel.Adorners.Contains(_adornerPanel))
+				designPanel.Adorners.Remove(_adornerPanel);
 		}
 
 		public override void EnterContainer(PlacementOperation operation)

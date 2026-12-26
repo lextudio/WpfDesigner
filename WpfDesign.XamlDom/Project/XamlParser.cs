@@ -508,10 +508,8 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		
 		static XamlPropertyInfo GetDefaultProperty(Type elementType)
 		{
-			foreach (ContentPropertyAttribute cpa in elementType.GetCustomAttributes(typeof(ContentPropertyAttribute), true)) {
-				return FindProperty(null, elementType, cpa.Name);
-			}
-			return null;
+			var name = XamlObject.GetContentPropertyName(elementType);
+			return name != null ? FindProperty(null, elementType, name) : null;
 		}
 		
 		internal static XamlPropertyInfo FindProperty(object elementInstance, Type propertyType, string propertyName)

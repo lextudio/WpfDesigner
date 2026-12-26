@@ -208,7 +208,8 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		internal static string GetContentPropertyName(Type elementType)
 		{
 			var contentAttrs = elementType.GetCustomAttributes(typeof(ContentPropertyAttribute), true) as ContentPropertyAttribute[];
-			if (contentAttrs != null && contentAttrs.Length > 0) {
+			// Without a name, as Frame has it, the attribute says that there is no content property.
+			if (contentAttrs != null && contentAttrs.Length > 0 && !string.IsNullOrEmpty(contentAttrs[0].Name)) {
 				return contentAttrs[0].Name;
 			}
 			

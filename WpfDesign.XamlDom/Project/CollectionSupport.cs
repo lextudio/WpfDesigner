@@ -42,8 +42,16 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			return type != typeof(LineBreak) && (
 				typeof(IList).IsAssignableFrom(type)
 				|| type.IsArray
-				|| typeof(IAddChild).IsAssignableFrom(type)
+				|| (typeof(IAddChild).IsAssignableFrom(type) && !DeclaresNoContent(type))
 				|| typeof(IDictionary).IsAssignableFrom(type));
+		}
+
+		/// <summary>
+		/// A type such as Frame has a ContentPropertyAttribute without a name: it is an IAddChild, but it takes no children.
+		/// </summary>
+		static bool DeclaresNoContent(Type type)
+		{
+			return type.GetCustomAttributes(typeof(ContentPropertyAttribute), true).Length > 0 && XamlObject.GetContentPropertyName(type) == null;
 		}
 
 		/// <summary>
