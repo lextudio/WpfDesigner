@@ -326,10 +326,12 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		/// <summary>
 		/// Load the assembly with the specified name.
 		/// You can override this method to implement custom assembly lookup.
+		/// The name is empty for a clr-namespace without an assembly, which means the assembly of the document itself;
+		/// null when that is not known.
 		/// </summary>
 		public virtual Assembly LoadAssembly(string name)
 		{
-			return Assembly.Load(name);
+			return string.IsNullOrEmpty(name) ? null : Assembly.Load(name);
 		}
 		
 		/// <summary>

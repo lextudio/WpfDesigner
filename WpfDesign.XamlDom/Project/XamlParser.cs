@@ -182,7 +182,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					msg += Environment.NewLine + "\t(" + inner.Message + ")";
 					inner = inner.InnerException;
 				}				
-				if (lineInfo != null) {
+				if (lineInfo != null && lineInfo.HasLineInfo()) {
 					errorSink.ReportError(msg, lineInfo.LineNumber, lineInfo.LinePosition);
 				} else {
 					errorSink.ReportError(msg, 0, 0);
@@ -203,6 +203,8 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 			if (typeof (FrameworkTemplate).IsAssignableFrom(elementType))
 			{
+				if (currentXamlObject == null)
+					throw new XamlLoadException("The root element is a " + elementType.Name + ", which is not an element that can be shown");
 				var xamlObj = new XamlObject(document, element, elementType, TemplateHelper.GetFrameworkTemplate(element, currentXamlObject));
 				xamlObj.ParentObject = currentXamlObject;
 				return xamlObj;
@@ -379,58 +381,47 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 			currentParsedNode = element;
 
-			if (collectionType != null && collectionInstance == null && elementChildNodes.Count() == 1)
-			{
-				var firstChild = elementChildNodes.First() as XmlElement;
-				if (ObjectChildElementIsCollectionInstance(firstChild, collectionType))
-				{
-					collectionInstance = ParseObject(firstChild);
-					collectionProperty.PropertyValue = (XamlPropertyValue) collectionInstance;
-				}
-				else
-				{
-					throw new XamlLoadException("Collection Instance is null");
-				}
-			}
-			else
-			{
-				foreach (XmlNode childNode in elementChildNodes) {
-					currentParsedNode = childNode;
-					XmlElement childElement = childNode as XmlElement;
-					if (childElement != null) {
-						// x:Code, x:XData and the like are not objects; x:Double, x:String and the
-						// other XAML language primitives are (typically resources).
-						if (childElement.NamespaceURI == XamlConstants.XamlNamespace
-						    && !XamlTypeFinder.XamlLanguagePrimitives.ContainsKey(childElement.LocalName))
-							continue;
-						
-						if (IsDesignTimePropertyElement(childElement))
-							continue;
-
-						if (ObjectChildElementIsPropertyElement(childElement)) {
-							ParseObjectChildElementAsPropertyElement(obj, childElement, defaultProperty);
-							continue;
-						}
-					}
-					if (initializeFromTextValueInsteadOfConstructor != null)
+			foreach (XmlNode childNode in elementChildNodes) {
+				currentParsedNode = childNode;
+				XmlElement childElement = childNode as XmlElement;
+				if (childElement != null) {
+					// x:Code, x:XData and the like are not objects; x:Double, x:String and the
+					// other XAML language primitives are (typically resources).
+					if (childElement.NamespaceURI == XamlConstants.XamlNamespace
+					    && !XamlTypeFinder.XamlLanguagePrimitives.ContainsKey(childElement.LocalName))
 						continue;
-					XamlPropertyValue childValue = ParseValue(childNode);
-					if (childValue != null) {
-						if (collectionProperty != null) {
-							collectionProperty.ParserAddCollectionElement(collectionPropertyElement, childValue);
-							CollectionSupport.AddToCollection(collectionType, collectionInstance, childValue);
-						} else if (collectionProperty == null && collectionInstance is ResourceDictionary) {
-							CollectionSupport.AddToCollection(collectionType, collectionInstance, childValue);
-						} else {
-							if (defaultProperty == null)
-								throw new XamlLoadException("This element does not have a default value, cannot assign to it");
-							
-							if (isDefaultValueSet)
-								throw new XamlLoadException("default property may have only one value assigned");
-							
-							obj.AddProperty(new XamlProperty(obj, defaultProperty, childValue));
-							isDefaultValueSet = true;
-						}
+
+					if (IsDesignTimePropertyElement(childElement))
+						continue;
+
+					if (ObjectChildElementIsPropertyElement(childElement)) {
+						ParseObjectChildElementAsPropertyElement(obj, childElement, defaultProperty);
+						continue;
+					}
+				}
+				if (initializeFromTextValueInsteadOfConstructor != null)
+					continue;
+				XamlPropertyValue childValue = ParseValue(childNode);
+				if (childValue != null && !IsWhitespaceBetweenElements(childValue, collectionType, collectionInstance)) {
+					if (collectionProperty != null && collectionInstance == null) {
+						// The element is the whole collection, as the Storyboard of a BeginStoryboard, not one element of it.
+						if (childElement == null || collectionProperty.PropertyValue != null || !ObjectChildElementIsCollectionInstance(childElement, collectionType))
+							throw new XamlLoadException("Collection Instance is null");
+						collectionProperty.ParserSetCollectionInstance(childElement, childValue);
+					} else if (collectionProperty != null) {
+						collectionProperty.ParserAddCollectionElement(collectionPropertyElement, childValue);
+						CollectionSupport.AddToCollection(collectionType, collectionInstance, childValue);
+					} else if (collectionProperty == null && collectionInstance is ResourceDictionary) {
+						CollectionSupport.AddToCollection(collectionType, collectionInstance, childValue);
+					} else {
+						if (defaultProperty == null)
+							throw new XamlLoadException("This element does not have a default value, cannot assign to it");
+
+						if (isDefaultValueSet)
+							throw new XamlLoadException("default property may have only one value assigned");
+
+						obj.AddProperty(new XamlProperty(obj, defaultProperty, childValue));
+						isDefaultValueSet = true;
 					}
 				}
 			}
@@ -557,7 +548,11 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					if (getMethod != null) {
 						getFunc = obj => getMethod.Invoke(null, new[] {obj});
 					}
-					return new XamlDependencyPropertyInfo((DependencyProperty)field.GetValue(null), true, propertyName, getFunc);
+					Action<object, object> setFunc = null;
+					if (setMethod != null) {
+						setFunc = (obj, value) => setMethod.Invoke(null, new[] {obj, value});
+					}
+					return new XamlDependencyPropertyInfo((DependencyProperty)field.GetValue(null), true, propertyName, getFunc, setFunc);
 				}
 			}
 
@@ -793,9 +788,20 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			return element.LocalName.Contains(".");
 		}
 
+		/// <summary>
+		/// With xml:space="preserve" the line breaks between the children of a panel are text too, but only a collection that takes
+		/// text has a use for them.
+		/// </summary>
+		static bool IsWhitespaceBetweenElements(XamlPropertyValue value, Type collectionType, object collectionInstance)
+		{
+			return value is XamlTextValue text && collectionInstance != null && !(collectionInstance is IAddChild)
+				&& string.IsNullOrWhiteSpace(text.Text)
+				&& collectionType.GetMethod("Add", new[] { typeof(string) }) == null;
+		}
+
 		static bool ObjectChildElementIsCollectionInstance(XmlElement element, Type collectionType)
 		{
-			return element.Name == collectionType.Name;
+			return element.LocalName == collectionType.Name;
 		}
 
 		static bool IsElementChildACollectionForProperty(XamlTypeFinder typeFinder, XmlElement element, XamlPropertyInfo propertyInfo)
@@ -852,7 +858,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 						if (isElementChildACollectionForProperty) {
 							collectionProperty.PropertyValue = childValue;
 						}
-						else {
+						else if (!IsWhitespaceBetweenElements(childValue, propertyInfo.ReturnType, collectionInstance)) {
 							CollectionSupport.AddToCollection(propertyInfo.ReturnType, collectionInstance, childValue);
 							collectionProperty.ParserAddCollectionElement(element, childValue);
 						}

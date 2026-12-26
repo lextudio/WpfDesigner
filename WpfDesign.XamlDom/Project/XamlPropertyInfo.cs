@@ -57,18 +57,20 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		readonly bool isCollection;
 		readonly string dependencyPropertyGetterName;
 		Func<object, object> attachedGetter;
+		Action<object, object> attachedSetter;
 
 		public override DependencyProperty DependencyProperty {
 			get { return property; }
 		}
 		
-		public XamlDependencyPropertyInfo(DependencyProperty property, bool isAttached, string dependencyPropertyGetterName, Func<object, object> attachedGetter = null)
+		public XamlDependencyPropertyInfo(DependencyProperty property, bool isAttached, string dependencyPropertyGetterName, Func<object, object> attachedGetter = null, Action<object, object> attachedSetter = null)
 		{
 			Debug.Assert(property != null);
 			this.property = property;
 			this.isAttached = isAttached;
 			this.isCollection = CollectionSupport.IsCollectionType(property.PropertyType);
 			this.attachedGetter = attachedGetter;
+			this.attachedSetter = attachedSetter;
 			this.dependencyPropertyGetterName = dependencyPropertyGetterName;
 		}
 		
@@ -130,7 +132,11 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		
 		public override void SetValue(object instance, object value)
 		{
-			((DependencyObject)instance).SetValue(property, value);
+			// Such as PresentationTraceSources.TraceLevel on a Binding, which is not a DependencyObject.
+			if (!(instance is DependencyObject) && attachedSetter != null)
+				attachedSetter(instance, value);
+			else
+				((DependencyObject)instance).SetValue(property, value);
 		}
 		
 		public override void ResetValue(object instance)

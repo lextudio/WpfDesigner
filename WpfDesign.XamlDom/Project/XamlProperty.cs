@@ -399,6 +399,19 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		}
 		
 		XmlElement _propertyElement;
+
+		/// <summary>
+		/// Sets a value that already is part of the XML DOM: an element that is the whole collection, such as the Storyboard of a
+		/// BeginStoryboard. It stays where it is.
+		/// </summary>
+		internal void ParserSetCollectionInstance(XmlElement collectionElement, XamlPropertyValue value)
+		{
+			PossiblyNameChanged(propertyValue, value);
+			propertyValue = value;
+			value.ParentProperty = this;
+			_propertyElement = collectionElement;
+			UpdateValueOnInstance();
+		}
 		
 		internal void ParserSetPropertyElement(XmlElement propertyElement)
 		{
@@ -455,7 +468,6 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			}
 
 			var type = elementType.BaseType;
-			namespacesURI = xamlDocument.GetNamespacesFor(type);
 
 			while (type != typeof(object))
 			{
@@ -463,6 +475,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					break;
 
 				localName = type.Name + "." + propertyName;
+				namespacesURI = xamlDocument.GetNamespacesFor(type);
 
 				foreach (XmlNode childNode in node.ChildNodes)
 				{

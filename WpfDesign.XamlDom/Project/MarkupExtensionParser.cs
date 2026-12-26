@@ -343,11 +343,29 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				}
 			}
 			foreach (var pair in namedArgs) {
-				var a = parent.OwnerDocument.XmlDocument.CreateAttribute(pair.Key);
+				var a = CreateArgumentAttribute(parent, pair.Key);
 				a.Value = pair.Value;
 				XamlParser.ParseObjectAttribute(result, a, false);
 			}
 			return result;
+		}
+
+		/// <summary>
+		/// An argument that is an attached property, as in {Binding Name, diag:PresentationTraceSources.TraceLevel=High}, needs the
+		/// namespace of its class. The attribute is on no element, so it is looked up on the element that has the markup extension.
+		/// </summary>
+		static XmlAttribute CreateArgumentAttribute(XamlObject parent, string name)
+		{
+			if (name.Contains(".")) {
+				int colon = name.IndexOf(':');
+				string prefix = colon < 0 ? "" : name.Substring(0, colon);
+				for (var obj = parent; obj != null; obj = obj.ParentObject) {
+					var ns = obj.XmlElement == null ? null : obj.XmlElement.GetNamespaceOfPrefix(prefix);
+					if (!string.IsNullOrEmpty(ns))
+						return parent.OwnerDocument.XmlDocument.CreateAttribute(prefix, name.Substring(colon + 1), ns);
+				}
+			}
+			return parent.OwnerDocument.XmlDocument.CreateAttribute(name);
 		}
 	}
 }

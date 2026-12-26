@@ -313,7 +313,8 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 			string prefix = xmlElement.GetPrefixOfNamespace(@namespace);
 
-			if (xmlElement.NamespaceURI == @namespace && xmlElement.Prefix == String.Empty)
+			// The default namespace, also where the root itself has a prefix, as <local:PageBase xmlns="..."> does.
+			if (!string.IsNullOrEmpty(@namespace) && xmlElement.GetNamespaceOfPrefix(string.Empty) == @namespace)
 			{
 				return string.Empty;
 			}
