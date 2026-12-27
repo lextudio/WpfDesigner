@@ -164,14 +164,11 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 			if (operation.CurrentContainerBehavior is GridPlacementSupport) {
 				var hor = this.ExtendedItem.Properties[FrameworkElement.HorizontalAlignmentProperty].GetConvertedValueOnInstance<HorizontalAlignment>();
 				var ver = this.ExtendedItem.Properties[FrameworkElement.VerticalAlignmentProperty].GetConvertedValueOnInstance<VerticalAlignment>();
-				if (hor == HorizontalAlignment.Stretch)
-					this.ExtendedItem.Properties[FrameworkElement.WidthProperty].Reset();
-				else
+				// A stretched element gets margins. One with a size of its own is not stretched.
+				if (hor != HorizontalAlignment.Stretch || GridPlacementSupport.HasOwnSize(this.ExtendedItem, FrameworkElement.WidthProperty))
 					this.ExtendedItem.Properties.GetProperty(FrameworkElement.WidthProperty).SetValue(newWidth);
 
-				if (ver == VerticalAlignment.Stretch)
-					this.ExtendedItem.Properties[FrameworkElement.HeightProperty].Reset();
-				else
+				if (ver != VerticalAlignment.Stretch || GridPlacementSupport.HasOwnSize(this.ExtendedItem, FrameworkElement.HeightProperty))
 					this.ExtendedItem.Properties.GetProperty(FrameworkElement.HeightProperty).SetValue(newHeight);
 			}
 			else {

@@ -17,6 +17,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Diagnostics;
 using System.Windows.Controls;
@@ -217,8 +218,27 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 			base.EndPlacement(operation);
 		}
 		
+		// The sizes that LeaveContainer has written for a stretched element: nobody has set them.
+		static readonly ConditionalWeakTable<PlacementInformation, HashSet<DependencyProperty>> sizesFromLeaving = new ConditionalWeakTable<PlacementInformation, HashSet<DependencyProperty>>();
+
+		/// <summary>Whether the element has a size of its own in this direction. It is then not stretched, whatever its alignment says.</summary>
+		internal static bool HasOwnSize(DesignItem item, DependencyProperty sizeProperty)
+		{
+			return !double.IsNaN(item.Properties[sizeProperty].GetConvertedValueOnInstance<double>());
+		}
+
+		static bool KeepsSize(PlacementInformation info, DependencyProperty sizeProperty)
+		{
+			// The size of a new element is only a suggestion.
+			return info.Operation.Type != PlacementType.AddItem && HasOwnSize(info.Item, sizeProperty)
+				&& !(sizesFromLeaving.TryGetValue(info, out var written) && written.Contains(sizeProperty));
+		}
+
 		public override void SetPosition(PlacementInformation info)
 		{
+			// Before the base class writes the new size.
+			bool keepsWidth = KeepsSize(info, FrameworkElement.WidthProperty);
+			bool keepsHeight = KeepsSize(info, FrameworkElement.HeightProperty);
 			base.SetPosition(info);
 			int leftColumnIndex = GetColumnIndex(info.Bounds.Left);
 			int rightColumnIndex = GetEndColumnIndex(info.Bounds.Right);
@@ -248,6 +268,11 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 				ha = SuggestHorizontalAlignment(info.Bounds, availableSpaceRect);
 				va = SuggestVerticalAlignment(info.Bounds, availableSpaceRect);
 			}
+			// Margins on both sides would leave no room for the element in a container that is smaller in the running program.
+			if (keepsWidth && ha == HorizontalAlignment.Stretch)
+				ha = HorizontalAlignment.Left;
+			if (keepsHeight && va == VerticalAlignment.Stretch)
+				va = VerticalAlignment.Top;
 			ModelTools.SetWhereNeeded(info.Item.Properties[FrameworkElement.HorizontalAlignmentProperty], ha, HorizontalAlignment.Stretch);
 			ModelTools.SetWhereNeeded(info.Item.Properties[FrameworkElement.VerticalAlignmentProperty], va, VerticalAlignment.Stretch);
 			
@@ -292,10 +317,14 @@ namespace ICSharpCode.WpfDesign.Designer.Extensions
 					HorizontalAlignment ha = info.Item.Properties[FrameworkElement.HorizontalAlignmentProperty].GetConvertedValueOnInstance<HorizontalAlignment>();
 					VerticalAlignment va = info.Item.Properties[FrameworkElement.VerticalAlignmentProperty].GetConvertedValueOnInstance<VerticalAlignment>();
 
-					if (ha == HorizontalAlignment.Stretch)
+					if (ha == HorizontalAlignment.Stretch && !HasOwnSize(info.Item, FrameworkElement.WidthProperty)) {
 						info.Item.Properties[FrameworkElement.WidthProperty].SetValue(info.Bounds.Width);
-					if (va == VerticalAlignment.Stretch)
+						sizesFromLeaving.GetOrCreateValue(info).Add(FrameworkElement.WidthProperty);
+					}
+					if (va == VerticalAlignment.Stretch && !HasOwnSize(info.Item, FrameworkElement.HeightProperty)) {
 						info.Item.Properties[FrameworkElement.HeightProperty].SetValue(info.Bounds.Height);
+						sizesFromLeaving.GetOrCreateValue(info).Add(FrameworkElement.HeightProperty);
+					}
 				}
 			}
 		}
