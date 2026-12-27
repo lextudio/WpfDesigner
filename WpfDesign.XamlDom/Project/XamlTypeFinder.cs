@@ -389,6 +389,14 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			return uri;
 		}
 		
+		/// <summary>
+		/// Converts the address of an image, which can be relative to the page, to one that can be loaded.
+		/// </summary>
+		public virtual Uri ConvertImageUri(Uri uri)
+		{
+			return ConvertUriToLocalUri(uri);
+		}
+
 		static class WpfTypeFinder
 		{
 			internal static readonly XamlTypeFinder Instance;

@@ -29,6 +29,7 @@ using System.Windows.Data;
 using System.Windows.Markup;
 using System.Xml;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace ICSharpCode.WpfDesign.XamlDom
 {
@@ -274,6 +275,11 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			ISupportInitialize iSupportInitializeInstance = instance as ISupportInitialize;
 			if (iSupportInitializeInstance != null) {
 				iSupportInitializeInstance.BeginInit();
+				// As in LoadImageFile; what the document says about it comes later and wins.
+				if (instance is BitmapImage bitmap) {
+					bitmap.CacheOption = BitmapCacheOption.OnLoad;
+					bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+				}
 			}
 			
 			var designTimeAttributes = new List<XmlAttribute>();
@@ -884,11 +890,14 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 		internal static object CreateObjectFromAttributeText(string valueText, XamlPropertyInfo targetProperty, XamlObject scope)
 		{
-			if (targetProperty.ReturnType == typeof(Uri)) {
+			if (targetProperty.ReturnType == typeof(Uri) && targetProperty.TargetType == typeof(BitmapImage)) {
+				return scope.OwnerDocument.TypeFinder.ConvertImageUri(new Uri(valueText, UriKind.RelativeOrAbsolute));
+			} else if (targetProperty.ReturnType == typeof(Uri)) {
 				return scope.OwnerDocument.TypeFinder.ConvertUriToLocalUri(new Uri(valueText, UriKind.RelativeOrAbsolute));
 			} else if (targetProperty.ReturnType == typeof(ImageSource)) {
-				var uri = scope.OwnerDocument.TypeFinder.ConvertUriToLocalUri(new Uri(valueText, UriKind.RelativeOrAbsolute));
-				return targetProperty.TypeConverter.ConvertFromString(scope.OwnerDocument.GetTypeDescriptorContext(scope), CultureInfo.InvariantCulture, uri.ToString());
+				var uri = scope.OwnerDocument.TypeFinder.ConvertImageUri(new Uri(valueText, UriKind.RelativeOrAbsolute));
+				var context = scope.OwnerDocument.GetTypeDescriptorContext(scope);
+				return LoadImageFile(uri, context) ?? targetProperty.TypeConverter.ConvertFromString(context, CultureInfo.InvariantCulture, uri.ToString());
 			} else if (targetProperty.ReturnType != typeof(string)
 			           && valueText.StartsWith("pack://", StringComparison.OrdinalIgnoreCase)
 			           && Uri.TryCreate(valueText, UriKind.Absolute, out var packUri)) {
@@ -901,6 +910,23 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			return targetProperty.TypeConverter.ConvertFromString(
 				scope.OwnerDocument.GetTypeDescriptorContext(scope),
 				CultureInfo.InvariantCulture, valueText);
+		}
+
+		/// <summary>
+		/// Loads an image from a file completely, or returns null when the address is no existing file. The type converter
+		/// keeps the file open as long as the image lives, so nobody could replace a picture that the designer shows;
+		/// and its cache would show the old picture after that.
+		/// </summary>
+		static ImageSource LoadImageFile(Uri uri, IServiceProvider context)
+		{
+			if (!uri.IsAbsoluteUri) {
+				var baseUri = (context.GetService(typeof(IUriContext)) as IUriContext)?.BaseUri;
+				if (baseUri == null || !baseUri.IsAbsoluteUri || !Uri.TryCreate(baseUri, uri, out uri))
+					return null;
+			}
+			if (!uri.IsFile || !File.Exists(uri.LocalPath))
+				return null;
+			return BitmapFrame.Create(uri, BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
 		}
 
 		internal static object CreateObjectFromAttributeText(string valueText, Type targetType, XamlObject scope)
