@@ -43,6 +43,7 @@ namespace ICSharpCode.WpfDesign.Designer.Controls
 			KeyboardNavigation.TabNavigationProperty.OverrideMetadata(typeof(PageClone), new FrameworkPropertyMetadata(SharedInstances<KeyboardNavigationMode>.Box(KeyboardNavigationMode.Cycle)));
 			KeyboardNavigation.ControlTabNavigationProperty.OverrideMetadata(typeof(PageClone), new FrameworkPropertyMetadata(SharedInstances<KeyboardNavigationMode>.Box(KeyboardNavigationMode.Cycle)));
 			FocusManager.IsFocusScopeProperty.OverrideMetadata(typeof(PageClone), new FrameworkPropertyMetadata(SharedInstances.BoxedTrue));
+			Page.BackgroundProperty.OverrideMetadata(typeof(PageClone), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 		}
 		
 		public static readonly DependencyProperty ContentProperty = Page.ContentProperty.AddOwner(typeof(PageClone));
@@ -67,6 +68,13 @@ namespace ICSharpCode.WpfDesign.Designer.Controls
 			return content;
 		}
 		
+		// The template of a real Page paints it.
+		protected override void OnRender(DrawingContext drawingContext)
+		{
+			if (Background is Brush background)
+				drawingContext.DrawRectangle(background, null, new Rect(RenderSize));
+		}
+
 		protected override Size ArrangeOverride(Size finalSize)
 		{
 			content.Arrange(new Rect(finalSize));
