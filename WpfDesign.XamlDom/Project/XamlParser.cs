@@ -408,6 +408,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				if (initializeFromTextValueInsteadOfConstructor != null)
 					continue;
 				XamlPropertyValue childValue = ParseValue(childNode);
+				KeepSpacesBesideElements(childValue as XamlTextValue, childNode, collectionType);
 				if (childValue != null && !IsWhitespaceBetweenElements(childValue, collectionType, collectionInstance)) {
 					if (collectionProperty != null && collectionInstance == null) {
 						// The element is the whole collection, as the Storyboard of a BeginStoryboard, not one element of it.
@@ -807,6 +808,31 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			return value is XamlTextValue text && collectionInstance != null && !(collectionInstance is IAddChild)
 				&& string.IsNullOrWhiteSpace(text.Text)
 				&& collectionType.GetMethod("Add", new[] { typeof(string) }) == null;
+		}
+
+		/// <summary>
+		/// In a collection such as the Inlines of a TextBlock, the space between a text and an element beside it is content,
+		/// unless the element takes it away, as a LineBreak does.
+		/// </summary>
+		void KeepSpacesBesideElements(XamlTextValue text, XmlNode node, Type collectionType)
+		{
+			if (text == null || collectionType == null || !Attribute.IsDefined(collectionType, typeof(WhitespaceSignificantCollectionAttribute)))
+				return;
+			text.KeepsLeadingSpace = KeepsSpaceBeside(node, n => n.PreviousSibling);
+			text.KeepsTrailingSpace = KeepsSpaceBeside(node, n => n.NextSibling);
+		}
+
+		bool KeepsSpaceBeside(XmlNode node, Func<XmlNode, XmlNode> next)
+		{
+			for (node = next(node); node != null; node = next(node)) {
+				if (node is XmlCharacterData && !(node is XmlComment))
+					return false;
+				if (node is XmlElement element && !ObjectChildElementIsPropertyElement(element)) {
+					var type = settings.TypeFinder.GetType(element.NamespaceURI, element.LocalName);
+					return type == null || !Attribute.IsDefined(type, typeof(TrimSurroundingWhitespaceAttribute));
+				}
+			}
+			return false;
 		}
 
 		static bool ObjectChildElementIsCollectionInstance(XmlElement element, Type collectionType)

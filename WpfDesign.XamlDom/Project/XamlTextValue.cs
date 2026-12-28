@@ -38,6 +38,9 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		XmlSpace xmlSpace;
 		string textValue;
 		XmlCDataSection cDataSection;
+
+		/// <summary>Set where an inline precedes or follows the text: the white space there is a visible space.</summary>
+		internal bool KeepsLeadingSpace, KeepsTrailingSpace;
 		
 		internal XamlTextValue(XamlDocument document, XmlAttribute attribute)
 		{
@@ -124,7 +127,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				return text.Replace("\r", "");
 			}
 			StringBuilder b = new StringBuilder();
-			bool wasWhitespace = true;
+			bool wasWhitespace = !KeepsLeadingSpace;
 			foreach (char c in text) {
 				if (char.IsWhiteSpace(c)) {
 					if (!wasWhitespace) {
@@ -136,7 +139,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					b.Append(c);
 				}
 			}
-			if (b.Length > 0 && wasWhitespace)
+			if (b.Length > 0 && wasWhitespace && !KeepsTrailingSpace)
 				b.Length -= 1;
 			return b.ToString();
 		}
