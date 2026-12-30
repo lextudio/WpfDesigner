@@ -62,9 +62,49 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		{
 			lineInfo = reader as IXmlLineInfo;
 			try {
-				base.Load(reader);
+				ReadMarkingSpaces(this, () => { base.Load(reader); return this; });
 			} finally {
 				lineInfo = null;
+			}
+		}
+
+		/// <summary>
+		/// Reads nodes as the document always does, without the white space between elements, but has each element remember
+		/// that there was some before it: between two inlines it is a visible space.
+		/// </summary>
+		internal static XmlNode ReadMarkingSpaces(XmlDocument document, Func<XmlNode> read)
+		{
+			if (document.PreserveWhitespace)
+				return read();
+			XmlNode node;
+			document.PreserveWhitespace = true;
+			try {
+				node = read();
+			} finally {
+				document.PreserveWhitespace = false;
+			}
+			if (node != null)
+				MarkSpaces(node);
+			return node;
+		}
+
+		static void MarkSpaces(XmlNode parent)
+		{
+			bool space = false;
+			XmlNode next;
+			for (var node = parent.FirstChild; node != null; node = next) {
+				next = node.NextSibling;
+				if (node is XmlWhitespace) {
+					space = true;
+					parent.RemoveChild(node);
+				} else if (node is XmlElement) {
+					if (node is PositionXmlElement element)
+						element.HasSpaceBefore = space;
+					// A property element is no content: the space before it is one before the next element, too.
+					if (!node.LocalName.Contains("."))
+						space = false;
+					MarkSpaces(node);
+				}
 			}
 		}
 
@@ -99,6 +139,9 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		PositionXmlDocument positionXmlDocument;
 
 		XamlElementLineInfo xamlElementLineInfo;
+
+		/// <summary>Whether white space stood between the element and what precedes it when it was read.</summary>
+		internal bool HasSpaceBefore { get; set; }
 
 		/// <summary>
 		/// Gets whether the element has line information.

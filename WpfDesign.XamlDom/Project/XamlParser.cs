@@ -386,6 +386,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			}
 
 			currentParsedNode = element;
+			AddSpacesBetweenElements(element, collectionType);
 
 			foreach (XmlNode childNode in elementChildNodes) {
 				currentParsedNode = childNode;
@@ -816,10 +817,29 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		/// </summary>
 		void KeepSpacesBesideElements(XamlTextValue text, XmlNode node, Type collectionType)
 		{
-			if (text == null || collectionType == null || !Attribute.IsDefined(collectionType, typeof(WhitespaceSignificantCollectionAttribute)))
+			if (text == null || !TakesSpaces(collectionType))
 				return;
 			text.KeepsLeadingSpace = KeepsSpaceBeside(node, n => n.PreviousSibling);
 			text.KeepsTrailingSpace = KeepsSpaceBeside(node, n => n.NextSibling);
+		}
+
+		static bool TakesSpaces(Type collectionType)
+		{
+			return collectionType != null && Attribute.IsDefined(collectionType, typeof(WhitespaceSignificantCollectionAttribute));
+		}
+
+		/// <summary>
+		/// In such a collection the white space between two elements, also a line break, is a space of its own. The document
+		/// was read without it (<see cref="PositionXmlElement.HasSpaceBefore"/>), so it is put in again here.
+		/// </summary>
+		void AddSpacesBetweenElements(XmlElement parent, Type collectionType)
+		{
+			if (!TakesSpaces(collectionType))
+				return;
+			foreach (var element in parent.ChildNodes.OfType<PositionXmlElement>().ToList()) {
+				if (element.HasSpaceBefore && !ObjectChildElementIsPropertyElement(element) && KeepsSpace(element) && KeepsSpaceBeside(element, n => n.PreviousSibling))
+					parent.InsertBefore(parent.OwnerDocument.CreateTextNode(" "), element);
+			}
 		}
 
 		bool KeepsSpaceBeside(XmlNode node, Func<XmlNode, XmlNode> next)
@@ -827,12 +847,16 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			for (node = next(node); node != null; node = next(node)) {
 				if (node is XmlCharacterData && !(node is XmlComment))
 					return false;
-				if (node is XmlElement element && !ObjectChildElementIsPropertyElement(element)) {
-					var type = settings.TypeFinder.GetType(element.NamespaceURI, element.LocalName);
-					return type == null || !Attribute.IsDefined(type, typeof(TrimSurroundingWhitespaceAttribute));
-				}
+				if (node is XmlElement element && !ObjectChildElementIsPropertyElement(element))
+					return KeepsSpace(element);
 			}
 			return false;
+		}
+
+		bool KeepsSpace(XmlElement element)
+		{
+			var type = settings.TypeFinder.GetType(element.NamespaceURI, element.LocalName);
+			return type == null || !Attribute.IsDefined(type, typeof(TrimSurroundingWhitespaceAttribute));
 		}
 
 		static bool ObjectChildElementIsCollectionInstance(XmlElement element, Type collectionType)
@@ -878,6 +902,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 					collectionInstance = collectionProperty.propertyInfo.GetValue(obj.Instance);
 					collectionProperty.ParserSetPropertyElement(element);
 					collectionInstance = collectionInstance ?? Activator.CreateInstance(collectionProperty.propertyInfo.ReturnType);
+					AddSpacesBetweenElements(element, propertyInfo.ReturnType);
 				}
 			}
 			
@@ -891,6 +916,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				XamlPropertyValue childValue = ParseValue(childNode);
 				if (childValue != null) {
 					if (propertyInfo.IsCollection) {
+						KeepSpacesBesideElements(childValue as XamlTextValue, childNode, propertyInfo.ReturnType);
 						if (isElementChildACollectionForProperty) {
 							collectionProperty.PropertyValue = childValue;
 						}
@@ -1036,7 +1062,8 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		public static XamlObject ParseSnippet(XamlObject root, string xaml, XamlParserSettings settings, XamlObject parentObject)
 		{
 			XmlTextReader reader = new XmlTextReader(new StringReader(xaml));
-			var element = root.OwnerDocument.XmlDocument.ReadNode(reader);
+			var document = root.OwnerDocument.XmlDocument;
+			var element = PositionXmlDocument.ReadMarkingSpaces(document, () => document.ReadNode(reader));
 			
 			if (element != null) {
 				XmlAttribute xmlnsAttribute=null;

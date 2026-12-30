@@ -19,6 +19,7 @@
 using System;
 using System.Diagnostics;
 using System.Collections.Generic;
+using System.Linq;
 using ICSharpCode.WpfDesign.Interfaces;
 using ICSharpCode.WpfDesign.XamlDom;
 using ICSharpCode.WpfDesign.Designer.Services;
@@ -192,9 +193,10 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 				CollectionChanged(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, item, index));
 		}
 		
-		void InsertInternal(int index, XamlDesignItem item)
+		/// <param name="value">The element of the collection. A text beside inlines has no <paramref name="item"/>.</param>
+		void InsertInternal(int index, XamlDesignItem item, XamlPropertyValue value)
 		{
-			property.CollectionElements.Insert(index, item.XamlObject);
+			property.CollectionElements.Insert(index, value);
 			
 			if (CollectionChanged != null)
 				CollectionChanged(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, item, index));
@@ -264,7 +266,7 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 			
 			public void Do()
 			{
-				collection.InsertInternal(index, item);
+				collection.InsertInternal(index, item, item.XamlObject);
 				collection.modelProperty.XamlDesignItem.NotifyPropertyChanged(collection.modelProperty, null, item);
 			}
 			
@@ -286,11 +288,14 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 			readonly int index;
 			readonly XamlDesignItem item;
 			
+			readonly XamlPropertyValue value;
+
 			public RemoveAtAction(XamlModelCollectionElementsCollection collection, int index, XamlDesignItem item)
 			{
 				this.collection = collection;
 				this.index = index;
 				this.item = item;
+				this.value = collection.property.CollectionElements[index];
 			}
 			
 			public ICollection<DesignItem> AffectedElements {
@@ -313,7 +318,7 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 			
 			public void Undo()
 			{
-				collection.InsertInternal(index, item);
+				collection.InsertInternal(index, item, value);
 				collection.modelProperty.XamlDesignItem.NotifyPropertyChanged(collection.modelProperty, null, item);
 			}
 			
@@ -327,11 +332,13 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 		{
 			readonly XamlModelCollectionElementsCollection collection;
 			readonly XamlDesignItem[] items;
+			readonly XamlPropertyValue[] values;
 			
 			public ResetAction(XamlModelCollectionElementsCollection collection)
 			{
 				this.collection = collection;
 				
+				values = collection.property.CollectionElements.ToArray();
 				items = new XamlDesignItem[collection.Count];
 				for (int i = 0; i < collection.Count; i++) {
 					items[i] = (XamlDesignItem)collection[i];
@@ -350,7 +357,7 @@ namespace ICSharpCode.WpfDesign.Designer.Xaml
 			public void Undo()
 			{
 				for (int i = 0; i < items.Length; i++) {
-					collection.InsertInternal(i, items[i]);
+					collection.InsertInternal(i, items[i], values[i]);
 				}
 				collection.modelProperty.XamlDesignItem.NotifyPropertyChanged(collection.modelProperty, null, items);
 			}

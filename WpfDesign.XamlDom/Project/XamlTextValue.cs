@@ -146,11 +146,12 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		
 		internal override object GetValueFor(XamlPropertyInfo targetProperty)
 		{
-			if (ParentProperty == null)
-				throw new InvalidOperationException("Cannot call GetValueFor while ParentProperty is null");
-			
+			// The text itself needs no parent: undo and a property element ask for it before it has one.
 			if (targetProperty == null)
 				return this.Text;
+
+			if (ParentProperty == null)
+				throw new InvalidOperationException("Cannot call GetValueFor while ParentProperty is null");
 
 			return XamlParser.CreateObjectFromAttributeText(Text, targetProperty, ParentProperty.ParentObject);
 		}

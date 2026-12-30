@@ -123,6 +123,9 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			// See CollectionTests.InputCollectionsPeculiarityOrBug test method for details.
 			var list = collectionInstance as IList;
 			if (list != null) {
+				// It takes a text only at its end.
+				if (value is string text && list is System.Windows.Documents.InlineCollection)
+					value = new System.Windows.Documents.Run(text);
 				if (list.Count == index) {
 					list.Add(value);
 				}
