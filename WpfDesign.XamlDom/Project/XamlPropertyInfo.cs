@@ -261,6 +261,8 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				return TypeTypeConverter.Instance;
 			else if (propertyType == typeof(DependencyProperty))
 				return DependencyPropertyConverter.Instance;
+			else if (propertyType == typeof(RoutedEvent))
+				return RoutedEventConverter.Instance;
 			else
 				return null;
 		}
@@ -292,6 +294,27 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			}
 		}
 		
+		/// <summary>WPF's own converter finds the type of a name like "Click" only in the XAML reader of WPF.</summary>
+		sealed class RoutedEventConverter : TypeConverter
+		{
+			public readonly static RoutedEventConverter Instance = new RoutedEventConverter();
+
+			public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
+			{
+				return sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
+			}
+
+			public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+			{
+				if (!(value is string name))
+					return base.ConvertFrom(context, culture, value);
+				var resolver = (XamlTypeResolverProvider)context.GetService(typeof(XamlTypeResolverProvider));
+				if (resolver == null)
+					throw new XamlLoadException("XamlTypeResolverProvider not found in type descriptor context.");
+				return resolver.ResolveRoutedEvent(name.Trim()) ?? throw new XamlLoadException("Could not find event " + name + ".");
+			}
+		}
+
 		sealed class DependencyPropertyConverter : TypeConverter
 		{
 			public readonly static DependencyPropertyConverter Instance = new DependencyPropertyConverter();

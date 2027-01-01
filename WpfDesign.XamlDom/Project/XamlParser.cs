@@ -332,6 +332,9 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				ParseDesignTimePropertyElement(obj, childElement);
 			currentParsedNode = element;
 
+			if (instance is EventSetter eventSetter)
+				GiveEmptyHandler(eventSetter);
+
 			if (iSupportInitializeInstance != null) {
 				try {
 					iSupportInitializeInstance.EndInit();
@@ -347,6 +350,24 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			return obj;
 		}
 		
+		/// <summary>
+		/// The handler is a method of the program, which does not run in the designer. WPF refuses a style with an event but no handler,
+		/// so the design instance gets one that does nothing; the document keeps the name.
+		/// </summary>
+		static void GiveEmptyHandler(EventSetter setter)
+		{
+			if (setter.Event == null || setter.Handler != null)
+				return;
+			// A method that takes EventArgs fits every handler type with a class derived from it.
+			var handler = Delegate.CreateDelegate(setter.Event.HandlerType, ((EventHandler)DoNothing).Method, false);
+			if (handler != null)
+				setter.Handler = handler;
+		}
+
+		static void DoNothing(object sender, EventArgs e)
+		{
+		}
+
 		void ParseObjectContent(XamlObject obj, XmlElement element, XamlPropertyInfo defaultProperty, XamlTextValue initializeFromTextValueInsteadOfConstructor)
 		{
 			bool isDefaultValueSet = false;

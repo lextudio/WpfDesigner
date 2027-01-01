@@ -21,6 +21,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Markup;
@@ -100,16 +102,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			} else {
 				propertyNamespace = ContainingElement.GetNamespaceOfPrefix("");
 			}
-			Type elementType = null;
-			XamlObject obj = containingObject;
-			while (obj != null) {
-				Style style = obj.Instance as Style;
-				if (style != null && style.TargetType != null) {
-					elementType = style.TargetType;
-					break;
-				}
-				obj = obj.ParentObject;
-			}
+			Type elementType = GetStyleTargetType();
 			if (propertyName.Contains(".")) {
 				var allPropertiesAllowed = this.containingObject is XamlObject && (((XamlObject)this.containingObject).ElementType == typeof(Setter) || ((XamlObject)this.containingObject).IsMarkupExtension);
 				return XamlParser.GetPropertyInfo(document.TypeFinder, null, elementType, propertyNamespace, propertyName, allPropertiesAllowed);
@@ -120,6 +113,35 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			}
 		}
 		
+		Type GetStyleTargetType()
+		{
+			for (XamlObject obj = containingObject; obj != null; obj = obj.ParentObject) {
+				Style style = obj.Instance as Style;
+				if (style != null && style.TargetType != null)
+					return style.TargetType;
+			}
+			return null;
+		}
+
+		/// <summary>The event of "Click" or "ButtonBase.Click", or null. A name without a type is one of the target type of the style.</summary>
+		public RoutedEvent ResolveRoutedEvent(string eventName)
+		{
+			int dot = eventName.LastIndexOf('.');
+			Type type = dot >= 0 ? Resolve(eventName.Substring(0, dot)) : GetStyleTargetType();
+			// A style without a target type says IFrameworkInputElement.
+			if (dot < 0 && (type == null || type.IsInterface))
+				type = typeof(FrameworkElement);
+			eventName = eventName.Substring(dot + 1);
+			for (; type != null; type = type.BaseType) {
+				// The static fields of the class register its events.
+				RuntimeHelpers.RunClassConstructor(type.TypeHandle);
+				RoutedEvent routedEvent = EventManager.GetRoutedEventsForOwner(type)?.FirstOrDefault(x => x.Name == eventName);
+				if (routedEvent != null)
+					return routedEvent;
+			}
+			return null;
+		}
+
 		public object FindResource(object key)
 		{
 			// A null key reaches here when a markup extension was built without one. Every
