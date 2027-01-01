@@ -744,7 +744,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 
 		void PossiblyNameChanged(XamlPropertyValue oldValue, XamlPropertyValue newValue)
 		{
-			if (ParentObject.RuntimeNameProperty != null && PropertyName == ParentObject.RuntimeNameProperty) {
+			if (propertyInfo.IsNameOf(ParentObject)) {
 				
 				if (!String.IsNullOrEmpty(ParentObject.GetXamlAttribute("Name"))) {
 					throw new XamlLoadException("The property 'Name' is set more than once.");

@@ -767,7 +767,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 				// <CollectionViewSource d:DesignSource="..."/> is the documented spelling of a design-time Source.
 				var name = attribute.LocalName == "DesignSource" && obj.Instance is CollectionViewSource ? "Source" : attribute.LocalName;
 				var propertyInfo = FindDesignTimeProperty(settings.TypeFinder, obj.Instance, obj.ElementType, name);
-				if (propertyInfo == null || propertyInfo.Name == obj.RuntimeNameProperty)
+				if (propertyInfo == null || propertyInfo.IsNameOf(obj))
 					return;
 				var value = ParseAttributeValue(obj, attribute, true);
 				// The project's own constructor runs here: say what it throws instead of showing nothing.
@@ -785,7 +785,7 @@ namespace ICSharpCode.WpfDesign.XamlDom
 			currentParsedNode = element;
 			try {
 				var propertyInfo = FindDesignTimeProperty(settings.TypeFinder, obj.Instance, obj.ElementType, element.LocalName);
-				if (propertyInfo == null || propertyInfo.Name == obj.RuntimeNameProperty)
+				if (propertyInfo == null || propertyInfo.IsNameOf(obj))
 					return;
 				var value = element.ChildNodes.Cast<XmlNode>().Select(ParseValue).FirstOrDefault(x => x != null);
 				if (value != null)

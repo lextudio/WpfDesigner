@@ -44,6 +44,12 @@ namespace ICSharpCode.WpfDesign.XamlDom
 		public abstract bool IsAttached { get; }
 		public abstract bool IsCollection { get; }
 		public virtual bool IsEvent { get { return false; } }
+
+		/// <summary>Whether this is the property that x:Name sets. An attached property called Name, such as AutomationProperties.Name, is not.</summary>
+		internal bool IsNameOf(XamlObject obj)
+		{
+			return !IsAttached && obj.RuntimeNameProperty != null && Name == obj.RuntimeNameProperty;
+		}
 		public virtual bool IsAdvanced { get { return false; } }
 		public virtual DependencyProperty DependencyProperty { get { return null; } }
 		public abstract string Category { get; }
